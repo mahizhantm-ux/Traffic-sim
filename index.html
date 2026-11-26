@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="description" content="Prototype simulation of an adaptive traffic signal for a four-way junction. Simulation only, not connected to hardware.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Traffic Sim">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Smart Traffic Signal - Simulation</title>
+<style>
+:root{--bg:#f5f6f8;--card:#ffffff;--ink:#1c2230;--muted:#5b6372;--line:#dfe3ea;--accent:#2563eb;--bad:#dc2626;}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:12px 12px calc(24px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;overflow-x:hidden}
+h1{font-size:1.4rem;margin:4px 0 2px;line-height:1.2}
+h2{font-size:1.05rem;margin:0 0 10px;line-height:1.3}
+h3{font-size:.95rem;margin:12px 0 6px}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;min-width:0}
+.notice{background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;border-radius:12px;padding:10px 12px;font-size:.92rem;margin-bottom:12px}
+button{font:inherit;min-height:48px;padding:10px 14px;border-radius:10px;border:2px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.alt{background:#fff;color:var(--accent)}
+button.danger{background:var(--bad);border-color:var(--bad)}
+button.wide{width:100%}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg.two{grid-template-columns:1fr 1fr}
+.seg button{background:#fff;color:var(--ink);border:2px solid var(--line);min-height:52px;padding:6px 4px;font-size:.9rem;line-height:1.2;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.scen-desc{font-size:.9rem;color:var(--muted);margin:10px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.opt{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:6px 0;cursor:pointer}
+.opt input{width:24px;height:24px;margin:1px 0 0;flex:none}
+label{display:block}
+select,input[type=number]{font:inherit;font-size:16px;min-height:48px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%;margin-top:4px}
+input[type=range]{width:100%;height:32px;margin:4px 0}
+.slider-row{margin:6px 0}
+.slider-row label{display:flex;justify-content:space-between;gap:8px;font-size:.92rem}
+canvas{width:100%;height:auto;display:block;border-radius:10px;background:#e9ecf1}
+.banner{margin-top:10px;padding:10px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:.92rem}
+.banner.warn{background:#fef3c7;color:#78350f}
+.roads{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.road{border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.road .nm{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:.95rem}
+.road .cnt{display:flex;justify-content:space-between;gap:4px;font-size:.85rem;color:var(--muted);margin-top:4px}
+.road .cnt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.road .big{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.75rem;font-weight:700;white-space:nowrap}
+.pill.g{background:#dcfce7;color:#166534}
+.pill.y{background:#fef9c3;color:#854d0e}
+.pill.r{background:#fee2e2;color:#991b1b}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.stat b{display:block;font-size:1.1rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat span{color:var(--muted);font-size:.8rem}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar div{height:100%;background:#16a34a}
+.note{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+.big{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+.flag{border-left:4px solid var(--bad);padding:10px;background:#fef2f2;border-radius:8px;margin-top:10px;font-size:.92rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:8px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+ul{margin:6px 0 0 18px;padding:0}
+li{margin-bottom:6px;font-size:.9rem}
+footer{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Smart Traffic Signal</h1>
+  <div class="sub">Four-way junction &middot; adaptive green &middot; emergency priority &middot; sim time <b id="simTime">0:00</b></div>
+</header>
+
+<div class="notice"><b>Simulation only.</b> This app runs the traffic model in your browser. It is <b>not connected to hardware</b>. The ESP32 connection comes in Phase 3.</div>
+
+<section class="card">
+  <h2>1. Choose a demo</h2>
+  <div class="seg" role="group" aria-label="Demo scenario">
+    <button type="button" data-scen="normal" aria-pressed="true">Normal</button>
+    <button type="button" data-scen="unequal" aria-pressed="false">Unequal traffic</button>
+    <button type="button" data-scen="emergency" aria-pressed="false">Emergency</button>
+  </div>
+  <p class="scen-desc" id="scenDesc"></p>
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="playBtn" class="alt">Pause</button>
+    <button type="button" id="resetBtn" class="alt">Reset</button>
+  </div>
+  <div class="seg" style="margin-top:10px" role="group" aria-label="Simulation speed">
+    <button type="button" data-speed="1" aria-pressed="false">1&times; speed</button>
+    <button type="button" data-speed="4" aria-pressed="true">4&times; speed</button>
+    <button type="button" data-speed="10" aria-pressed="false">10&times; speed</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2. Junction view</h2>
+  <div class="seg two" role="group" aria-label="Controller view">
+    <button type="button" data-view="adaptive" aria-pressed="true">Adaptive (proposed)</button>
+    <button type="button" data-view="fixed" aria-pressed="false">Fixed-time (existing)</button>
+  </div>
+
+  <div id="viewA" style="margin-top:12px">
+    <h3>Adaptive - proposed (ESP32)</h3>
+    <canvas id="cA" width="340" height="340" role="img" aria-label="Adaptive junction: queues, signal heads and countdown timers for four roads"></canvas>
+    <div class="banner" id="banA" hidden></div>
+    <div class="roads" id="roadsA"></div>
+    <div class="stats" id="statsA"></div>
+  </div>
+
+  <div id="viewF" hidden style="margin-top:12px">
+    <h3>Fixed-time - existing system</h3>
+    <canvas id="cF" width="340" height="340" role="img" aria-label="Fixed-time junction: queues, signal heads and countdown timers for four roads"></canvas>
+    <p class="note">Fixed-time gives every road 30 s of green in turn and has no ambulance priority.</p>
+    <div class="roads" id="roadsF"></div>
+    <div class="stats" id="statsF"></div>
+  </div>
+  <p class="note">Countdowns are estimates from the current queues, so they change when a queue changes. The drawing shows up to 10 cars per road; the labels show the full count.</p>
+</section>
+
+<section class="card">
+  <h2>3. Emergency (ambulance)</h2>
+  <label for="emRoad">Ambulance arrives from</label>
+  <select id="emRoad"></select>
+  <button type="button" id="emBtn" class="danger wide" style="margin-top:10px">Send ambulance</button>
+  <p class="note">Priority runs on the adaptive (proposed) controller only. The ambulance gets a 20 s green after the current yellow and all-red, and drives through in the first 6 s. Up to 4 requests can wait; more are ignored.</p>
+</section>
+
+<section class="card">
+  <h2>4. Options and traffic</h2>
+  <label class="opt"><input type="checkbox" id="early"> <span>End green early when the lane empties (after 15 s). Off = exact deck rule</span></label>
+  <label class="opt"><input type="checkbox" id="skip" checked> <span>Skip roads with no vehicles (our improvement, not in the deck). Off = exact deck rule</span></label>
+  <details>
+    <summary>Arrival rates and departure rate</summary>
+    <div id="rateSliders"></div>
+    <div class="slider-row">
+      <label for="dep"><span>Departure rate while green</span><b id="depV">1.0 veh/s</b></label>
+      <input type="range" id="dep" min="0.5" max="1.5" step="0.1" value="1">
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <h2>5. Adaptive vs fixed-time (same traffic)</h2>
+  <div id="cmp"></div>
+</section>
+
+<section class="card">
+  <h2>6. Green-time rule (slide 12)</h2>
+  <p style="margin:0 0 8px">Green = 15 s + vehicles &times; 1 s, min 15 s, max 60 s.</p>
+  <label for="calcV">Vehicles on a road</label>
+  <input type="number" id="calcV" min="0" max="200" value="50" inputmode="numeric">
+  <p style="margin:10px 0 0">Green = <b class="big" id="calcG"></b></p>
+  <div id="ruleTbl" style="margin-top:10px"></div>
+  <p class="note">The table uses the slide 12 counts (50/30/10/5). It does not follow the live simulation.</p>
+</section>
+
+<section class="card">
+  <h2>7. Prototype cost</h2>
+  <label class="opt"><input type="checkbox" id="irTog"> <span>Add 8 IR sensors (entry + exit per road). The deck needs them, but the component list does not include them. Est. &#8377;40 each</span></label>
+  <div id="costTbl" style="margin-top:8px"></div>
+  <div class="bar"><div id="costBar"></div></div>
+  <div class="row" id="costSum"></div>
+  <div class="flag" id="costNote"></div>
+</section>
+
+<section class="card">
+  <h2>Assumptions</h2>
+  <ul>
+    <li>Vehicles leave at 1 per second during green. This is an assumption: the deck gives the green-time formula (+1 s per vehicle) but no departure rate. Change it with the departure slider.</li>
+    <li>Yellow 3 s and all-red 2 s (slide 11). Adaptive green = 15 s + vehicles, limited to 15-60 s (slides 11-12).</li>
+    <li>The adaptive controller reads the IR count (entry minus exit) at the start of each green and sets that green once.</li>
+    <li>The fixed-time baseline uses 30 s green per road. The deck does not state the existing system's timing, so the size of the improvement depends on this value. Change <code>FIXED_G</code> in the script if yours differs.</li>
+    <li>Arrivals are deterministic, so both controllers see exactly the same traffic.</li>
+    <li>An ambulance gets a 20 s green on its road after the current yellow and all-red. It drives through the junction in the first 6 s of that green. Waiting ambulances are served in order.</li>
+    <li>Skipping empty roads is our improvement, not a deck rule. Turn it off to see the deck rule exactly.</li>
+    <li>Up to 4 ambulance requests can wait at once. Further requests are ignored until one passes.</li>
+    <li>Wait time is measured per vehicle: from joining a queue to leaving on green. The average covers vehicles that have left so far.</li>
+  </ul>
+</section>
+
+<footer>Simulation only &middot; not connected to hardware &middot; Phase 3 connects the ESP32</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const VW = 340, VH = 340, CX = 170, CY = 170, RW = 56, ARM = 150, DT = 0.1;
+const FIXED_G = 30, EMERG_G = 20, AMB_PASS = 6, MAX_AMB = 4, BUDGET = 6000;
+const ROADS = ['Right', 'Left', 'Front', 'Back'];          // slide 12 order
+const DIRS  = [[1,0],[-1,0],[0,-1],[0,1]];                  // Right=east, Left=west, Front=north, Back=south
+// corner of the junction where each road's signal head and countdown chip sit (offset from centre)
+const CORNER = [[98, 98], [-98, -98], [98, -98], [-98, 98]];
+const INIT_Q = [50, 30, 10, 5];                             // slide 12 vehicle counts
+const CAR_COL = ['#f59e0b', '#38bdf8', '#a3e635', '#f472b6'];
+const SCENARIOS = {
+  normal:    { rates: [10, 10, 8, 8],  amb: false,
+               desc: 'Balanced traffic: about 10 vehicles a minute on Right and Left, 8 on Front and Back. No ambulance.' },
+  unequal:   { rates: [30, 15, 6, 3],  amb: false,
+               desc: 'Right road is busy (30 vehicles a minute) and the others are light. Adaptive gives Right more green time.' },
+  emergency: { rates: [10, 10, 8, 8],  amb: true,
+               desc: 'Normal traffic, plus an ambulance from Left at the start. Priority works on the adaptive controller only.' },
+  custom:    { rates: null, amb: false, desc: 'Custom arrival rates (set under "Arrival rates" in section 4).' }
+};
+const cfg = { rates: SCENARIOS.normal.rates.slice(), dep: 1, speed: 4, running: true, early: false, skip: true, scen: 'normal' };
+
+// adaptive only: a road with no vehicles gets no green turn (improvement; off = exact slide rule)
+function skipRoad(s, p) { return cfg.skip && s.mode === 'adaptive' && s.q[p] === 0; }
+
+/* ---------- controller model ---------- */
+function greenFor(s, r) {                                   // green length if this road is served now
+  if (s.mode === 'fixed') return FIXED_G;
+  return Math.min(60, Math.max(15, 15 + s.q[r]));
+}
+
+// planned green length used for countdown estimates (accounts for the early-end option)
+function plannedGreen(s, p) {
+  if (s.mode === 'adaptive' && cfg.early) return Math.min(greenFor(s, p), Math.max(15, s.q[p] / cfg.dep));
+  return greenFor(s, p);
+}
+
+// seconds of green left in the current phase
+function greenLeft(s) {
+  if (s.mode === 'adaptive' && cfg.early && !s.emergRun)
+    return Math.max(0, Math.min(s.dur, Math.max(15, s.q[s.phase] / cfg.dep)) - s.t);
+  return s.dur - s.t;
+}
+
+function newSim(mode) {
+  const s = { mode, q: INIT_Q.slice(), arrT: INIT_Q.map(n => Array(n).fill(0)),
+              acc: [0,0,0,0], dacc: 0, phase: 0, state: 'green',
+              t: 0, dur: 0, clock: 0, cleared: 0, arrived: INIT_Q.reduce((a,b) => a + b, 0),
+              delaySum: 0, delayN: 0, maxQ: Math.max(...INIT_Q),
+              emergQ: [], emergRun: false, ambT: 0, served: 0 };
+  s.dur = greenFor(s, 0);
+  return s;
+}
+
+// seconds until road r gets its next green (0 if it is green now)
+function timeToGreen(s, r) {
+  let rem = s.state === 'green' ? greenLeft(s) + 5
+          : s.state === 'yellow' ? (s.dur - s.t) + 2
+          : (s.dur - s.t);
+  let p = (s.phase + 1) % 4;
+  while (p !== r) { if (!skipRoad(s, p)) rem += plannedGreen(s, p) + 5; p = (p + 1) % 4; }
+  return rem;
+}
+
+function roadInfo(s, r) {
+  const isG = s.phase === r;
+  if (isG && s.state === 'green')  return { light: 'GREEN',  cls: 'g', cd: greenLeft(s) };
+  if (isG && s.state === 'yellow') return { light: 'YELLOW', cls: 'y', cd: s.dur - s.t };
+  return { light: 'RED', cls: 'r', cd: timeToGreen(s, r) };
+}
+
+function nextPhase(s) {
+  s.t = 0; s.state = 'green'; s.ambT = 0;
+  if (s.emergQ.length) {                                    // ambulances are served first, in order
+    s.phase = s.emergQ.shift(); s.emergRun = true; s.dur = EMERG_G; s.served++;
+  } else {
+    let p = (s.phase + 1) % 4, tries = 0;
+    while (tries < 3 && skipRoad(s, p)) { p = (p + 1) % 4; tries++; }   // skip empty roads (at most 3)
+    s.phase = p;
+    s.emergRun = false;
+    s.dur = greenFor(s, s.phase);
+  }
+}
+
+function step(s) {
+  for (let i = 0; i < 4; i++) {                             // IR entry/exit -> queue
+    s.acc[i] += cfg.rates[i] / 60 * DT;
+    while (s.acc[i] >= 1) { s.acc[i] -= 1; s.q[i]++; s.arrT[i].push(s.clock); s.arrived++; }
+  }
+  s.maxQ = Math.max(s.maxQ, ...s.q);
+  s.t += DT; s.clock += DT;
+  if (s.emergRun) s.ambT += DT;
+
+  if (s.state === 'green') {
+    if (s.q[s.phase] > 0) {
+      s.dacc += cfg.dep * DT;
+      while (s.dacc >= 1 && s.q[s.phase] > 0) {
+        s.dacc -= 1;
+        s.q[s.phase]--;
+        const t0 = s.arrT[s.phase].shift();                 // this vehicle's wait ends now
+        s.delaySum += s.clock - t0; s.delayN++;
+        s.cleared++;
+      }
+    }
+    if (s.q[s.phase] === 0) s.dacc = 0;
+    const early = cfg.early && s.mode === 'adaptive' && !s.emergRun && s.t >= 15 && s.q[s.phase] === 0;
+    if (early || s.t >= s.dur - 1e-9) { s.state = 'yellow'; s.t = 0; s.dur = 3; }
+  } else if (s.state === 'yellow') {
+    if (s.t >= s.dur - 1e-9) { s.state = 'allred'; s.t = 0; s.dur = 2; }
+  } else if (s.t >= s.dur - 1e-9) {
+    nextPhase(s);
+  }
+}
+
+// an ambulance request: served now if its road is already green, otherwise queued
+function requestEmergency(s, r) {
+  if (s.emergQ.length >= MAX_AMB) return false;            // queue full: request ignored
+  if (s.state === 'green' && !s.emergRun && s.phase === r) {
+    s.emergRun = true; s.ambT = 0; s.dur = s.t + EMERG_G; s.served++;   // emergency green = 20 s from now
+    return true;
+  }
+  s.emergQ.push(r);
+  if (s.state === 'green' && !s.emergRun) s.dur = s.t;     // cut the current green short
+  return true;
+}
+
+/* ---------- drawing (340 x 340 logical pixels, scaled to the card) ---------- */
+function fmt(sec) { const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return m + ':' + String(s).padStart(2, '0'); }
+
+function drawSim(ctx, s) {
+  ctx.fillStyle = '#e9ecf1'; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = '#4a5160';
+  ctx.fillRect(CX - ARM, CY - RW/2, ARM*2, RW);
+  ctx.fillRect(CX - RW/2, CY - ARM, RW, ARM*2);
+  ctx.fillStyle = '#3d4453'; ctx.fillRect(CX - RW/2, CY - RW/2, RW, RW);
+
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(CX - ARM, CY); ctx.lineTo(CX - RW/2, CY);
+  ctx.moveTo(CX + RW/2, CY); ctx.lineTo(CX + ARM, CY);
+  ctx.moveTo(CX, CY - ARM); ctx.lineTo(CX, CY - RW/2);
+  ctx.moveTo(CX, CY + RW/2); ctx.lineTo(CX, CY + ARM);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  for (let r = 0; r < 4; r++) {
+    const [dx, dy] = DIRS[r];
+    const n = s.q[r], show = Math.min(n, 10);               // queued cars (max 10 drawn; label shows the total)
+    for (let k = 0; k < show; k++) {
+      const d = RW/2 + 6 + k * 11;
+      ctx.fillStyle = CAR_COL[(k + r) % 4];
+      const w = dx !== 0 ? 12 : 8, h = dx !== 0 ? 8 : 12;
+      ctx.fillRect(CX + dx*d - w/2, CY + dy*d - h/2, w, h);
+    }
+
+    // signal head, countdown chip and road label, all at this road's corner
+    const info = roadInfo(s, r);
+    const [kx, ky] = CORNER[r], hx = CX + kx, hy = CY + ky, top = ky < 0;
+    ctx.beginPath(); ctx.arc(hx - 30, hy, 9, 0, Math.PI * 2);
+    ctx.fillStyle = info.light === 'GREEN' ? '#22c55e' : info.light === 'YELLOW' ? '#facc15' : '#dc2626';
+    ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(hx - 14, hy - 12, 60, 24);     // TM1637-style display
+    ctx.fillStyle = '#ff3b30'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(Math.ceil(info.cd) + 's', hx + 16, hy + 1);
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = '#1c2230'; ctx.font = 'bold 11px system-ui, Arial'; ctx.textAlign = 'center';
+    ctx.fillText(ROADS[r] + ' · ' + n + ' veh', hx + 16, top ? hy - 18 : hy + 28);
+
+    // ambulance: drives from its arm, through the junction, out the far side
+    if (s.emergRun && s.phase === r && s.ambT <= AMB_PASS) {
+      const p = s.ambT / AMB_PASS, c = ARM * (1 - 2 * p);
+      const x = CX + dx * c, y = CY + dy * c;
+      const w = dx !== 0 ? 22 : 12, h = dx !== 0 ? 12 : 22;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - w/2, y - h/2, w, h);
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.strokeRect(x - w/2, y - h/2, w, h);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      const flash = Math.floor(performance.now() / 250) % 2;
+      const px = -dy, py = dx;
+      ctx.beginPath(); ctx.arc(x + px * (flash ? 5 : -5), y + py * (flash ? 5 : -5), 3, 0, Math.PI * 2);
+      ctx.fillStyle = flash ? '#ef4444' : '#3b82f6'; ctx.fill();
+    }
+  }
+}
+
+/* ---------- UI panels ---------- */
+function roadCards(s) {
+  return ROADS.map((n, r) => {
+    const i = roadInfo(s, r);
+    const label = i.light === 'GREEN' ? 'Green ends in' : i.light === 'YELLOW' ? 'Yellow ends in' : 'Green in';
+    const note = skipRoad(s, r) ? 'Skipped (no vehicles)' : 'Green if served now: ' + greenFor(s, r) + ' s';
+    return `<div class="road">
+      <div class="nm"><span>${n}</span><span class="pill ${i.cls}">${i.light}</span></div>
+      <div class="cnt"><span>Queue <b>${s.q[r]}</b></span></div>
+      <div class="cnt"><span>${label}</span><b class="big">${Math.ceil(i.cd)} s</b></div>
+      <div class="note" style="margin-top:4px">${note}</div>
+    </div>`;
+  }).join('');
+}
+
+function statHTML(s, isA) {
+  const total = s.q.reduce((a, b) => a + b, 0);
+  const avg = s.delayN ? s.delaySum / s.delayN : 0;
+  const items = [['Waiting now', total], ['Cleared', s.cleared], ['Avg wait (cleared)', avg.toFixed(1) + ' s'], ['Max queue (one road)', s.maxQ]];
+  if (isA) items.push(['Ambulances served', s.served], ['Ambulances waiting', s.emergQ.length]);
+  return items.map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+
+function updateUI() {
+  const A = sims.A, F = sims.F;
+  $('simTime').textContent = fmt(A.clock);
+  $('roadsA').innerHTML = roadCards(A); $('statsA').innerHTML = statHTML(A, true);
+  $('roadsF').innerHTML = roadCards(F); $('statsF').innerHTML = statHTML(F, false);
+
+  const ba = $('banA');
+  const waitingNames = A.emergQ.map(r => ROADS[r]).join(', ');
+  if (A.emergQ.length >= MAX_AMB) {
+    ba.hidden = false; ba.className = 'banner';
+    ba.textContent = 'Ambulance queue full (' + MAX_AMB + '). Further requests are ignored until one passes.';
+  } else if (A.emergRun) {
+    ba.hidden = false; ba.className = 'banner';
+    ba.textContent = 'EMERGENCY: green for ' + ROADS[A.phase] + (waitingNames ? '. Next ambulance waiting for: ' + waitingNames : '');
+  } else if (A.emergQ.length) {
+    ba.hidden = false; ba.className = 'banner warn';
+    ba.textContent = 'Ambulance waiting for ' + waitingNames + ' (current signal finishing first)';
+  } else ba.hidden = true;
+
+  const aw = A.delayN ? A.delaySum / A.delayN : 0, fw = F.delayN ? F.delaySum / F.delayN : 0;
+  const cutText = fw > 0
+    ? (aw <= fw ? Math.round((1 - aw / fw) * 100) + '% lower' : Math.round((aw / fw - 1) * 100) + '% higher')
+    : 'n/a (no vehicles cleared yet)';
+  const totA = A.q.reduce((a, b) => a + b, 0), totF = F.q.reduce((a, b) => a + b, 0);
+  $('cmp').innerHTML = `
+    <div class="stats" style="margin-top:0">
+      <div class="stat"><b>${aw.toFixed(1)} s vs ${fw.toFixed(1)} s</b><span>Avg wait, cleared vehicles (adaptive vs fixed)</span></div>
+      <div class="stat"><b>${cutText}</b><span>Adaptive average wait compared with fixed</span></div>
+      <div class="stat"><b>${A.cleared} vs ${F.cleared}</b><span>Vehicles cleared (adaptive vs fixed)</span></div>
+      <div class="stat"><b>${totA} vs ${totF}</b><span>Vehicles waiting now (adaptive vs fixed)</span></div>
+    </div>
+    ${(totA > 100 || totF > 100) ? '<p class="flag">Queue above 100 vehicles: demand is higher than this junction can clear with the current green-time limits.</p>' : ''}
+    <p class="note">Both controllers run on identical arrivals. Adaptive uses the slide 11-12 rule${cfg.skip ? ' with empty roads skipped' : ''}. Fixed-time gives every road ${FIXED_G} s (an assumption, see Assumptions).</p>`;
+}
+
+/* ---------- green-time rule ---------- */
+function ruleUI() {
+  const v = Math.max(0, +$('calcV').value || 0);
+  const g = Math.min(60, Math.max(15, 15 + v));
+  $('calcG').textContent = g + ' s' + (15 + v > 60 ? ' (capped at max 60 s)' : '');
+  const rows = [['Right', 50], ['Left', 30], ['Front', 10], ['Back', 5]].map(([n, q]) => {
+    const gg = Math.min(60, Math.max(15, 15 + q));
+    return `<tr><td>${n}</td><td class="n">${q}</td><td class="n">15 + ${q} = ${15 + q} s</td><td class="n"><b>${gg} s</b>${15 + q > 60 ? ' (max)' : ''}</td></tr>`;
+  }).join('');
+  $('ruleTbl').innerHTML = `<table><tr><th>Road</th><th class="n">Vehicles</th><th class="n">Formula</th><th class="n">Green</th></tr>${rows}</table>`;
+}
+
+/* ---------- prototype cost (from the component list) ---------- */
+// [component, quantity, line total in Rs]  (line totals as in the list)
+const BOM = [
+  ['ESP32 DevKit V1 (controls lights, timers, buzzer)', '1', 500],
+  ['ESP32-CAM with OV2640, "-MB" USB base version', '1', 700],
+  ['TM1637 4-digit countdown displays', '4', 320],
+  ['Red, yellow and green LEDs (5 mm)', '12', 60],
+  ['220 Ω resistors', '1 pack', 40],
+  ['Breadboards', '2', 200],
+  ['Jumper wires (M-M, M-F)', '2 sets', 200],
+  ['Buzzer', '1', 30],
+  ['Push button (emergency or manual test)', '1', 20],
+  ['5 V 2 A power supply', '1', 250],
+  ['Micro-USB cables', '2', 80],
+  ['Overhead camera stand', '1', 300],
+  ['Junction model base (foam board, paint, markers)', '1', 300],
+  ['Toy cars and a toy ambulance', '1 set', 150],
+  ['Tape, glue, connectors', '-', 70]
+];
+const IR_ROW = ['8 IR sensors (entry + exit per road): not in the list, est. ₹40 each', '8', 320];
+const rs = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+function renderCost() {
+  const inc = $('irTog').checked;
+  const items = inc ? [...BOM, IR_ROW] : BOM;
+  const sub = items.reduce((a, x) => a + x[2], 0);
+  const spare = Math.round(sub * 0.10);
+  const total = sub + spare, left = BUDGET - total;
+  const rows = items.map((x, i) => `<tr><td>${i + 1}</td><td>${x[0]}</td><td class="n">${x[1]}</td><td class="n">${rs(x[2])}</td></tr>`).join('');
+  $('costTbl').innerHTML = `<table><tr><th>#</th><th>Component</th><th class="n">Qty</th><th class="n">&#8377;</th></tr>${rows}
+    <tr><td></td><td><b>Subtotal</b></td><td></td><td class="n"><b>${rs(sub)}</b></td></tr>
+    <tr><td>+</td><td>10% spare</td><td></td><td class="n">${rs(spare)}</td></tr>
+    <tr><td></td><td><b>Total prototype cost</b></td><td></td><td class="n"><b>${rs(total)}</b></td></tr></table>`;
+  $('costBar').style.width = Math.min(100, total / BUDGET * 100) + '%';
+  $('costSum').innerHTML = `<span class="big">${rs(total)}</span><span class="note">of ${rs(BUDGET)} limit &middot; ${rs(left)} left</span>`;
+  $('costNote').innerHTML = `<b>Check before the review:</b> the component list's spare line says &#8377;320, and its total says &#8377;3,540. `
+    + `But 10% of &#8377;3,220 is &#8377;322, so the total is <b>&#8377;3,542</b> (shown above). The list's total is off by &#8377;2.`
+    + `<br><br>The list has no IR sensors (tick the box above to add them). It also has two ESP32 boards (DevKit + CAM): confirm the CAM's role, or the cost will change.`;
+}
+
+/* ---------- scenarios, controls and main loop ---------- */
+const sims = { A: null, F: null };
+let lastT = performance.now(), accT = 0;
+
+function resetSims() {
+  sims.A = newSim('adaptive'); sims.F = newSim('fixed'); accT = 0;
+  if (SCENARIOS[cfg.scen].amb) requestEmergency(sims.A, 1);   // emergency demo: ambulance from Left
+  updateUI();
+}
+
+function markScenarioButtons(key) {
+  document.querySelectorAll('[data-scen]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scen === key)));
+}
+
+function applyScenario(key) {
+  const sc = SCENARIOS[key];
+  cfg.scen = key;
+  if (sc.rates) cfg.rates = sc.rates.slice();
+  syncRateSliders();
+  markScenarioButtons(key);
+  $('scenDesc').textContent = sc.desc;
+  resetSims();
+}
+
+function markCustom() {
+  if (cfg.scen === 'custom') return;
+  cfg.scen = 'custom';
+  markScenarioButtons('none');
+  $('scenDesc').textContent = SCENARIOS.custom.desc;
+}
+
+function tick() {
+  const now = performance.now();
+  const el = Math.min(2, (now - lastT) / 1000); lastT = now;
+  if (cfg.running) {
+    accT += el * cfg.speed;
+    while (accT >= DT) { step(sims.A); step(sims.F); accT -= DT; }
+  }
+}
+
+function frame() {
+  drawSim(ctxA, sims.A);
+  drawSim(ctxF, sims.F);
+  requestAnimationFrame(frame);
+}
+
+// canvas: sharp on high-density phone screens
+function setupCanvas(c) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = VW * dpr; c.height = VH * dpr;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+const ctxA = setupCanvas($('cA')), ctxF = setupCanvas($('cF'));
+
+// arrival-rate and departure sliders
+const rateBox = $('rateSliders');
+ROADS.forEach((n, i) => {
+  const wrap = document.createElement('div'); wrap.className = 'slider-row';
+  wrap.innerHTML = `<label for="rr${i}"><span>${n} (vehicles per minute)</span><b id="rv${i}"></b></label><input type="range" id="rr${i}" min="0" max="40" step="1">`;
+  rateBox.appendChild(wrap);
+  $('rr' + i).oninput = e => { cfg.rates[i] = +e.target.value; $('rv' + i).textContent = e.target.value; markCustom(); };
+});
+function syncRateSliders() {
+  ROADS.forEach((n, i) => { $('rr' + i).value = cfg.rates[i]; $('rv' + i).textContent = cfg.rates[i]; });
+  $('dep').value = cfg.dep; $('depV').textContent = cfg.dep.toFixed(1) + ' veh/s';
+}
+$('dep').oninput = e => { cfg.dep = +e.target.value; $('depV').textContent = cfg.dep.toFixed(1) + ' veh/s'; };
+
+ROADS.forEach((n, r) => { const o = document.createElement('option'); o.value = r; o.textContent = n; $('emRoad').appendChild(o); });
+$('early').onchange = e => { cfg.early = e.target.checked; };
+$('skip').onchange = e => { cfg.skip = e.target.checked; updateUI(); };
+$('playBtn').onclick = e => { cfg.running = !cfg.running; e.target.textContent = cfg.running ? 'Pause' : 'Play'; };
+$('resetBtn').onclick = () => resetSims();
+$('emBtn').onclick = () => { requestEmergency(sims.A, +$('emRoad').value); updateUI(); };
+$('irTog').onchange = renderCost;
+$('calcV').oninput = ruleUI;
+
+// one delegated handler for the segmented buttons
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.scen) { applyScenario(b.dataset.scen); return; }
+  if (b.dataset.speed) {
+    cfg.speed = +b.dataset.speed;
+    document.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    return;
+  }
+  if (b.dataset.view) {
+    const adaptive = b.dataset.view === 'adaptive';
+    $('viewA').hidden = !adaptive; $('viewF').hidden = adaptive;
+    document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }
+});
+
+applyScenario('normal');
+document.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.speed === cfg.speed)));
+ruleUI();
+renderCost();
+setInterval(tick, 50);
+setInterval(updateUI, 250);
+requestAnimationFrame(frame);
+
+// offline support: register the service worker when served over http(s), not from a file
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker not registered:', err));
+  });
+}
+</script>
+</body>
+</html>
